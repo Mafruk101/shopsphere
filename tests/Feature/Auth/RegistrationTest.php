@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -37,5 +38,31 @@ class RegistrationTest extends TestCase
             ->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertAuthenticated();
+    }
+
+    public function test_public_registration_cannot_assign_admin_role(): void
+    {
+        $response = $this->post(route('register.store'), [
+            'name' => 'John Doe',
+            'email' => 'test@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'role' => 'admin',
+        ]);
+        $response->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'test@example.com')->firstOrFail();
+
+        $this->assertTrue($user->isCustomer());
+        $this->assertFalse($user->isAdmin());
+    }
+
+    public function test_new_users_have_customer_role_by_default(): void
+    {
+        $user = User::factory()->create();
+        $user->refresh();
+
+        $this->assertSame('customer', $user->role->value);
+        $this->assertTrue($user->isCustomer());
     }
 }
